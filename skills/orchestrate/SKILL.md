@@ -28,7 +28,7 @@ owns it. Each layer has a different lifecycle, audience, and surface.
 | **Other skills** | `skills/<name>/SKILL.md` | Claude Code (on skill invoke) | On-demand via `Skill` tool | Per workflow addition |
 | **Slash commands** | `commands/<name>.md` | User (typing `/<name>`) | On command invoke | Per UX addition |
 | **Agents** | `agents/<name>.md` | Claude Code (on dispatch) | On Agent dispatch | Per specialist addition |
-| **Enforced Lesson Rules** | DaedalAI `LessonRuleEntity` (via `da_create_lesson`) | Every plan + every QG checkpoint | Per-WI via `da_list_lesson_rules(projectCode, enabled=true)` at §7 plan-time (MANDATORY) + automatically server-side at `da_checkpoint(QUALITY_GATE)` | Per detected anti-pattern |
+| **Enforced Lesson Rules** | DaedalAI `LessonRuleEntity` (via `da_create_lesson`) | Every plan + every QG checkpoint | Per-WI via `da_list_lesson_rules(projectCode, severity="", enabled=true, searchTerm="")` at §7 plan-time (MANDATORY) + automatically server-side at `da_checkpoint(QUALITY_GATE)` | Per detected anti-pattern |
 | **LESSON documents** (advisory — not rule-backed) | DaedalAI (`da_create_document(type=LESSON)`) | On-demand per-need | Call `da_list_documents(type=LESSON, tags=…)` or `da_search(documentType=LESSON)` explicitly — NOT a mandatory per-WI pre-plan step. The fat unfiltered pull used to truncate; load it scoped or not at all. | Per reusable learning |
 | **HOWTO documents** | DaedalAI (`da_create_document(type=HOWTO)`) | Pre-plan surfacing | Pre-plan via `da_search_knowledge(query, topK=5, entityTypes=[DOCUMENT])` — BM25+vector hybrid; the corpus also covers WORK_ITEM and COMMENT, so scope to DOCUMENT here to keep the advisory-doc surfacing; falls back to `da_list_documents(type=HOWTO, tags=…)` for curated/tag-driven discovery | Per canonical recipe |
 | **DECISION documents** | DaedalAI (`da_create_document(type=DECISION)`) | Architectural history | On-demand via `da_list_documents(type=DECISION)` | Per architectural choice |
@@ -144,8 +144,13 @@ Status transition handling (design-skipped phases and state machine):
 - BUG TRIVIAL/NORMAL → always pass `force: true` (spec/plan skipped by design)
 - IMPROVEMENT / TASK / FEATURE that deliberately skipped spec (refocused WIs,
   small infra hygiene, cross-cutting patches) → pass `force: true` on transitions
-  beyond TODO. A `hasSpec=false` warning with `updated: true` is informational,
-  not a failure — the transition landed.
+  beyond TODO. With `force: true`, a `hasSpec=false` warning alongside
+  `updated: true` is informational — the transition landed.
+- **Without `force`, warnings mean nothing was saved.** An unforced call that
+  raises warnings returns `updated: false` with the warnings listed and the
+  status unchanged (server ≥ 1.8.25). Read `updated`, never infer success
+  from the absence of `blocks`: retry with `force: true` if the warnings are
+  acceptable, or fix the cause (attach the spec/plan) first.
 - COMPLEX work where spec/plan are load-bearing → do NOT auto-force, populate
   spec/plan first.
 
@@ -156,6 +161,24 @@ a `blocks: ["Cannot move to DONE without going through REVIEW first"]` error
 that `force: true` can't fix. Step through states sequentially (`TODO →
 IN_PROGRESS → TESTING → DONE`), each with `force: true`. You can batch the
 transitions in a single parallel tool-call message.
+
+### Tool error contract (server ≥ 1.8.27)
+
+DaedalAI tools fail loudly: a failure is an MCP error result (`isError`)
+with a corrective message, never `null`, an empty object, or an
+"Access denied" string in a success payload.
+
+- **Validation errors** (bad enum, malformed UUID, missing field) say what
+  was wrong with the input → fix the call and retry. Don't retry unchanged.
+- **"not found"** also covers entities in projects you can't access (no
+  existence leak) → re-check the key/projectCode with `da_list_projects`
+  before assuming the entity is gone.
+- **`Internal error in tool 'x' (ref <id>)`** is a server defect, not your
+  input → don't loop on it; file a BUG (`/daedalai-bug`) quoting the tool
+  name, the args shape, and the ref id so it can be found in the server log.
+- **`da_log_progress` with a `newStatus` the state machine blocks** errors
+  and logs nothing (progress text included) → log the progress without
+  `newStatus`, then step the status with `da_update_status`.
 
 ## 3a. Delegating to Server-Side Prompts and Resources
 
@@ -347,7 +370,7 @@ The user may want to just track, defer, delegate, or fix selectively.
 |-------|---------------|--------|------------|
 | Create | da_create_work_item + links + version + da_assign_to_sprint + branch | TODO | — |
 | Spec | da_create_document(SPEC) → da_attach to WI | SPECS | hasSpec ✓ |
-| Lessons & HOWTOs | **MANDATORY**: `da_list_lesson_rules(projectCode, enabled=true)` → enforced rules with full body. **PRIMARY**: `da_search_knowledge(query, topK=5, entityTypes?, documentTypes?)` where query = WI title + affected module/screen/function names → ranked section-level chunks across **all DOCUMENT types + WORK_ITEM + COMMENT** with recency weighting and same-WI fold. Pass `entityTypes=[DOCUMENT]` to keep the advisory-doc-only behaviour of v1; pass `entityTypes=[WORK_ITEM,COMMENT]` for prior-work / dup-detection sweeps; omit for broad context. **Fallback (tag-matched)**: `da_list_documents(projectCode, type=HOWTO)` + `da_list_documents(projectCode, type=CODE_SNIPPET)` for curated tag-driven discovery when search returns empty. Advisory rule-less `LESSON` docs surface once at SessionStart, not per-WI. | pre-Plan | — |
+| Lessons & HOWTOs | **MANDATORY**: `da_list_lesson_rules(projectCode, severity="", enabled=true, searchTerm="")` → enforced rules with full body. **PRIMARY**: `da_search_knowledge(query, topK=5, entityTypes?, documentTypes?)` where query = WI title + affected module/screen/function names → ranked section-level chunks across **all DOCUMENT types + WORK_ITEM + COMMENT** with recency weighting and same-WI fold. Pass `entityTypes=[DOCUMENT]` to keep the advisory-doc-only behaviour of v1; pass `entityTypes=[WORK_ITEM,COMMENT]` for prior-work / dup-detection sweeps; omit for broad context. **Fallback (tag-matched)**: `da_list_documents(projectCode, type=HOWTO)` + `da_list_documents(projectCode, type=CODE_SNIPPET)` for curated tag-driven discovery when search returns empty. Advisory rule-less `LESSON` docs surface once at SessionStart, not per-WI. | pre-Plan | — |
 | Plan | da_create_document(PLAN) → da_attach to WI | IN_PROGRESS | hasPlan ✓ |
 | Pre-flight | Bash/grep checks derived from surfaced lessons — migration version scan, Envers audit mirror, baseline build, service convention audit. **Gates, not suggestions.** | pre-Implement | — |
 | Analyze (bugs) | da_update_work_item → set analyse + rootCause | IN_PROGRESS | — |
@@ -394,13 +417,23 @@ work requires the user to say "proceed", "yes", "go", or equivalent.
 
 **Lesson rules + HOWTO surfacing (MANDATORY before plan and implementation):**
 
-The load-bearing call is **one call, small payload, always completes**:
+The load-bearing call is **one call, on its own, always made**:
 
-1. **`da_list_lesson_rules(projectCode, enabled=true)`** → enforced regex rules
+1. **`da_list_lesson_rules(projectCode, severity="", enabled=true, searchTerm="")`** → enforced regex rules
    for this project **plus global rules**. Response carries `severity`,
    `triggerPattern`, `reason`, and the full `documentBody` of the backing
-   LESSON document — no second call needed to read the rationale. Typical
-   payload is a few KB; MCP truncation is not a concern.
+   LESSON document — no second call needed to read the rationale.
+
+   **Call shape (until DAEDA-799 ships):** the server marks all four params
+   required, so a schema-validating client rejects `(projectCode)` or
+   `(projectCode, enabled=true)`. Pass `severity: ""` and `searchTerm: ""`
+   (blank = no filter). Never pass a placeholder such as `"null"`: it is
+   applied as a search filter and silently narrows the list (observed:
+   1 rule returned out of 16).
+
+   **Payload is not small**: every row carries the full lesson body
+   (~67k chars for 16 rules on `daedalai`). If the result is truncated or
+   spilled to a file, read all of it before claiming the rule check is done.
 
    **Confirm-Then-Go requirement**: the summary MUST include a
    `🪧 Lesson rules in play:` block. Format per rule:

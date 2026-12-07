@@ -34,7 +34,8 @@ Return to the orchestrator:
 
 ## Workflow
 
-1. **Check for duplicates first**. `da_list_lesson_rules(projectCode)`
+1. **Check for duplicates first**. `da_list_lesson_rules(projectCode, severity="", enabled=true, searchTerm="")`
+   (all four params required until DAEDA-799)
    and `da_list_documents(projectCode, type=LESSON)` plus a `da_search`
    with 2–3 keywords from the correction. If an existing rule or
    advisory already covers this, report **Duplicate** and stop. Do not

@@ -1,6 +1,6 @@
 # DaedalAI Lifecycle Plugin
 
-**v2.5.7** — Claude Code plugin that makes DaedalAI the automatic brain
+**v2.5.8** — Claude Code plugin that makes DaedalAI the automatic brain
 behind every action on a DaedalAI-managed project — code and non-code
 alike.
 
@@ -136,9 +136,9 @@ cp -r tools/claude-plugins/daedalai-lifecycle/.claude-plugin ~/.claude/plugins/d
 Or symlink the cache for auto-sync:
 
 ```bash
-rm -rf ~/.claude/plugins/cache/daedalai-lifecycle/daedalai-lifecycle/2.5.7
+rm -rf ~/.claude/plugins/cache/daedalai-lifecycle/daedalai-lifecycle/2.5.8
 ln -sfn "$(pwd)/tools/claude-plugins/daedalai-lifecycle" \
-  ~/.claude/plugins/cache/daedalai-lifecycle/daedalai-lifecycle/2.5.7
+  ~/.claude/plugins/cache/daedalai-lifecycle/daedalai-lifecycle/2.5.8
 ```
 
 ### Verify installation
@@ -234,7 +234,7 @@ negative) against the hook script. Run from anywhere:
 ```
 daedalai-lifecycle/
 ├── .claude-plugin/
-│   ├── plugin.json          # Plugin metadata (version 2.5.7)
+│   ├── plugin.json          # Plugin metadata (version 2.5.8)
 │   └── marketplace.json     # Distribution metadata
 ├── .mcp.json                # Bundled MCP server: daedalai-prod
 ├── hooks/
@@ -294,6 +294,24 @@ daedalai-lifecycle/
   QG, no composite-build or worktree assumptions.
 
 ## Changelog
+
+### 2.5.8 (2026-12-07) — DAEDA-800 sync with server 1.8.25 to 1.8.30
+
+- **`da_update_status` without `force`** (orchestrate §3): an unforced call
+  that raises warnings returns `updated: false` and saves nothing (server
+  1.8.25, DAEDA-785). The old text read any warning with `updated: true`
+  as success, which only holds with `force: true`.
+- **New "Tool error contract" note** (orchestrate §3): failures are MCP
+  `isError` results since server 1.8.27; "not found" also covers projects
+  you cannot access; `Internal error in tool 'x' (ref <id>)` is a server
+  defect to file as a BUG with the ref; `da_log_progress` with a blocked
+  `newStatus` errors and logs nothing.
+- **`da_list_lesson_rules` call shape**: every call site (orchestrate,
+  start-work-item, capture-lesson, lesson-scribe agent) now passes
+  `severity=""` and `searchTerm=""`, because the server marks all four
+  params required and schema-validating clients rejected the documented
+  calls (server fix tracked as DAEDA-799). Dropped the "payload is a few
+  KB" claim: 16 rules is about 67k chars.
 
 ### 2.5.7 (2026-07-13) — DAEDA-728 agent server-alias fix
 
