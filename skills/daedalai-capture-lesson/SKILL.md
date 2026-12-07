@@ -36,7 +36,8 @@ Optional arg flags:
      embedding model may not have indexed) —
      `da_search(term=<keywords>, projectCode=<scope>,
      documentType="LESSON")` as a keyword fallback.
-   - `da_list_lesson_rules(projectCode=<scope>)` — scan existing
+   - `da_list_lesson_rules(projectCode=<scope>, severity="", enabled=true, searchTerm="")`
+     (all four params required until DAEDA-799) — scan existing
      enforced triggers (separate channel from the LESSON corpus;
      small + reliable, always pull).
    - If a near-duplicate exists, STOP and tell the user: "Similar

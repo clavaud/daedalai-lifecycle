@@ -49,7 +49,8 @@ back to `da_what_should_i_work_on` and present the top suggestion.
    - Start timer: `da_start_timer(publicId)`.
 8. **Surface pre-work artefacts** (call these in parallel, report
    the results, do NOT embed full content):
-   - `da_list_lesson_rules(projectCode)` — enforced rules count
+   - `da_list_lesson_rules(projectCode, severity="", enabled=true, searchTerm="")` — enforced rules count
+     (all four params required until DAEDA-799; blank = no filter)
      (mandatory; small reliable channel for matrix-driven rules)
    - `da_search_knowledge(query, topK=5)` — primary path for advisory
      LESSON / HOWTO / CODE_SNIPPET / DECISION discovery. Build `query`
