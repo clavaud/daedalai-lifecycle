@@ -104,6 +104,24 @@ plugin-bundled entry enabled when dispatching them.
 
 ## Installation
 
+### Via the GitHub marketplace (Claude Desktop and Claude Code)
+
+The repo is its own marketplace (`.claude-plugin/marketplace.json`,
+DAEDA-805). Claude Desktop only accepts GitHub/GitLab/Bitbucket
+marketplaces, so this is the Desktop install path.
+
+- **Claude Desktop**: Plugins → **Add** → **Add marketplace** → enter
+  `clavaud/daedalai-lifecycle` → **Sync**, then install
+  `daedalai-lifecycle`.
+- **Claude Code**:
+  ```
+  /plugin marketplace add clavaud/daedalai-lifecycle
+  /plugin install daedalai-lifecycle@daedalai-marketplace
+  ```
+
+The marketplace entry carries no version: `plugin.json` is the single
+version source, so a release bumps only that file.
+
 ### Via local marketplace
 
 The plugin is distributed as a local marketplace. A copy lives in
@@ -235,7 +253,7 @@ negative) against the hook script. Run from anywhere:
 daedalai-lifecycle/
 ├── .claude-plugin/
 │   ├── plugin.json          # Plugin metadata (version 2.5.8)
-│   └── marketplace.json     # Distribution metadata
+│   └── marketplace.json     # GitHub marketplace entry (DAEDA-805)
 ├── .mcp.json                # Bundled MCP server: daedalai-prod
 ├── hooks/
 │   ├── hooks.json           # Hook event registrations

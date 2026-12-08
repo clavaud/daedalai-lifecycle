@@ -1,0 +1,14 @@
+{
+  "name": "daedalai-marketplace",
+  "description": "DaedalAI plugins for Claude Code and Claude Desktop",
+  "owner": {
+    "name": "DaedalAI Team"
+  },
+  "plugins": [
+    {
+      "name": "daedalai-lifecycle",
+      "source": "./",
+      "description": "Project lifecycle orchestration through DaedalAI: work items, quality gates, enforced lesson rules and specialist agents for code and non-code projects"
+    }
+  ]
+}
