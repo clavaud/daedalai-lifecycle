@@ -1,6 +1,6 @@
 # DaedalAI Lifecycle Plugin
 
-**v2.5.8** — Claude Code plugin that makes DaedalAI the automatic brain
+**v2.5.9** — Claude Code plugin that makes DaedalAI the automatic brain
 behind every action on a DaedalAI-managed project — code and non-code
 alike.
 
@@ -154,9 +154,9 @@ cp -r tools/claude-plugins/daedalai-lifecycle/.claude-plugin ~/.claude/plugins/d
 Or symlink the cache for auto-sync:
 
 ```bash
-rm -rf ~/.claude/plugins/cache/daedalai-lifecycle/daedalai-lifecycle/2.5.8
+rm -rf ~/.claude/plugins/cache/daedalai-lifecycle/daedalai-lifecycle/2.5.9
 ln -sfn "$(pwd)/tools/claude-plugins/daedalai-lifecycle" \
-  ~/.claude/plugins/cache/daedalai-lifecycle/daedalai-lifecycle/2.5.8
+  ~/.claude/plugins/cache/daedalai-lifecycle/daedalai-lifecycle/2.5.9
 ```
 
 ### Verify installation
@@ -252,7 +252,7 @@ negative) against the hook script. Run from anywhere:
 ```
 daedalai-lifecycle/
 ├── .claude-plugin/
-│   ├── plugin.json          # Plugin metadata (version 2.5.8)
+│   ├── plugin.json          # Plugin metadata (version 2.5.9)
 │   └── marketplace.json     # GitHub marketplace entry (DAEDA-805)
 ├── .mcp.json                # Bundled MCP server: daedalai-prod
 ├── hooks/
@@ -312,6 +312,29 @@ daedalai-lifecycle/
   QG, no composite-build or worktree assumptions.
 
 ## Changelog
+
+### 2.5.9 (2026-12-09) — DAEDA-806/807/808 sync with server 1.8.31 to 1.8.35
+
+- **`da_list_lesson_rules` call shape** (DAEDA-806): every filter is
+  optional since server 1.8.31; the forced `severity=""` /
+  `searchTerm=""` arguments and "until DAEDA-799" notes are gone. Calls
+  are `da_list_lesson_rules(projectCode, enabled=true)`; the result is
+  the project's rules plus global ones (`projectCode: null`, server
+  1.8.33), the same set `da_check_lessons` enforces.
+- **Global lessons** (DAEDA-806): a cross-project rule omits
+  `projectCode`; the string `global` is a not-found error since 1.8.32.
+  Rule scope (`FILE_PATH|DIFF|COMMIT_MSG|ANY`) is picked separately.
+  lesson-scribe uses the real `da_create_lesson` names
+  (`documentTitle`, `markdownBody`).
+- **Finalize lesson check** (DAEDA-807): step 4 called
+  `da_check_lessons(projectCode, changedFiles=...)`, a parameter that
+  does not exist. Now two calls, `scope="FILE_PATH"` with the changed
+  paths and `scope="DIFF"` with the branch diff.
+- **`antiPattern` semantics** (DAEDA-808): capture-lesson and
+  lesson-scribe described `antiPattern` as an example of the bad code.
+  It is a suppression regex (the rule does not fire when it matches),
+  optional since 1.8.35. The smoke test now checks that the bad code
+  fires and, with a suppressor, that the suppressed form does not.
 
 ### 2.5.8 (2026-12-07) — DAEDA-800 sync with server 1.8.25 to 1.8.30
 

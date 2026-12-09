@@ -28,7 +28,7 @@ owns it. Each layer has a different lifecycle, audience, and surface.
 | **Other skills** | `skills/<name>/SKILL.md` | Claude Code (on skill invoke) | On-demand via `Skill` tool | Per workflow addition |
 | **Slash commands** | `commands/<name>.md` | User (typing `/<name>`) | On command invoke | Per UX addition |
 | **Agents** | `agents/<name>.md` | Claude Code (on dispatch) | On Agent dispatch | Per specialist addition |
-| **Enforced Lesson Rules** | DaedalAI `LessonRuleEntity` (via `da_create_lesson`) | Every plan + every QG checkpoint | Per-WI via `da_list_lesson_rules(projectCode, severity="", enabled=true, searchTerm="")` at §7 plan-time (MANDATORY) + automatically server-side at `da_checkpoint(QUALITY_GATE)` | Per detected anti-pattern |
+| **Enforced Lesson Rules** | DaedalAI `LessonRuleEntity` (via `da_create_lesson`) | Every plan + every QG checkpoint | Per-WI via `da_list_lesson_rules(projectCode, enabled=true)` at §7 plan-time (MANDATORY) + automatically server-side at `da_checkpoint(QUALITY_GATE)` | Per detected anti-pattern |
 | **LESSON documents** (advisory — not rule-backed) | DaedalAI (`da_create_document(type=LESSON)`) | On-demand per-need | Call `da_list_documents(type=LESSON, tags=…)` or `da_search(documentType=LESSON)` explicitly — NOT a mandatory per-WI pre-plan step. The fat unfiltered pull used to truncate; load it scoped or not at all. | Per reusable learning |
 | **HOWTO documents** | DaedalAI (`da_create_document(type=HOWTO)`) | Pre-plan surfacing | Pre-plan via `da_search_knowledge(query, topK=5, entityTypes=[DOCUMENT])` — BM25+vector hybrid; the corpus also covers WORK_ITEM and COMMENT, so scope to DOCUMENT here to keep the advisory-doc surfacing; falls back to `da_list_documents(type=HOWTO, tags=…)` for curated/tag-driven discovery | Per canonical recipe |
 | **DECISION documents** | DaedalAI (`da_create_document(type=DECISION)`) | Architectural history | On-demand via `da_list_documents(type=DECISION)` | Per architectural choice |
@@ -370,7 +370,7 @@ The user may want to just track, defer, delegate, or fix selectively.
 |-------|---------------|--------|------------|
 | Create | da_create_work_item + links + version + da_assign_to_sprint + branch | TODO | — |
 | Spec | da_create_document(SPEC) → da_attach to WI | SPECS | hasSpec ✓ |
-| Lessons & HOWTOs | **MANDATORY**: `da_list_lesson_rules(projectCode, severity="", enabled=true, searchTerm="")` → enforced rules with full body. **PRIMARY**: `da_search_knowledge(query, topK=5, entityTypes?, documentTypes?)` where query = WI title + affected module/screen/function names → ranked section-level chunks across **all DOCUMENT types + WORK_ITEM + COMMENT** with recency weighting and same-WI fold. Pass `entityTypes=[DOCUMENT]` to keep the advisory-doc-only behaviour of v1; pass `entityTypes=[WORK_ITEM,COMMENT]` for prior-work / dup-detection sweeps; omit for broad context. **Fallback (tag-matched)**: `da_list_documents(projectCode, type=HOWTO)` + `da_list_documents(projectCode, type=CODE_SNIPPET)` for curated tag-driven discovery when search returns empty. Advisory rule-less `LESSON` docs surface once at SessionStart, not per-WI. | pre-Plan | — |
+| Lessons & HOWTOs | **MANDATORY**: `da_list_lesson_rules(projectCode, enabled=true)` → enforced rules with full body. **PRIMARY**: `da_search_knowledge(query, topK=5, entityTypes?, documentTypes?)` where query = WI title + affected module/screen/function names → ranked section-level chunks across **all DOCUMENT types + WORK_ITEM + COMMENT** with recency weighting and same-WI fold. Pass `entityTypes=[DOCUMENT]` to keep the advisory-doc-only behaviour of v1; pass `entityTypes=[WORK_ITEM,COMMENT]` for prior-work / dup-detection sweeps; omit for broad context. **Fallback (tag-matched)**: `da_list_documents(projectCode, type=HOWTO)` + `da_list_documents(projectCode, type=CODE_SNIPPET)` for curated tag-driven discovery when search returns empty. Advisory rule-less `LESSON` docs surface once at SessionStart, not per-WI. | pre-Plan | — |
 | Plan | da_create_document(PLAN) → da_attach to WI | IN_PROGRESS | hasPlan ✓ |
 | Pre-flight | Bash/grep checks derived from surfaced lessons — migration version scan, Envers audit mirror, baseline build, service convention audit. **Gates, not suggestions.** | pre-Implement | — |
 | Analyze (bugs) | da_update_work_item → set analyse + rootCause | IN_PROGRESS | — |
@@ -419,17 +419,18 @@ work requires the user to say "proceed", "yes", "go", or equivalent.
 
 The load-bearing call is **one call, on its own, always made**:
 
-1. **`da_list_lesson_rules(projectCode, severity="", enabled=true, searchTerm="")`** → enforced regex rules
-   for this project **plus global rules**. Response carries `severity`,
+1. **`da_list_lesson_rules(projectCode, enabled=true)`** → enforced regex rules
+   for this project **plus global rules** (server ≥ 1.8.33; global rows
+   come back with `projectCode: null`). That is the same set
+   `da_check_lessons` enforces for the project. Response carries `severity`,
    `triggerPattern`, `reason`, and the full `documentBody` of the backing
    LESSON document — no second call needed to read the rationale.
 
-   **Call shape (until DAEDA-799 ships):** the server marks all four params
-   required, so a schema-validating client rejects `(projectCode)` or
-   `(projectCode, enabled=true)`. Pass `severity: ""` and `searchTerm: ""`
-   (blank = no filter). Never pass a placeholder such as `"null"`: it is
-   applied as a search filter and silently narrows the list (observed:
-   1 rule returned out of 16).
+   **Call shape:** every filter is optional (server ≥ 1.8.31); omit the
+   ones you don't use. Never pass a placeholder such as `"null"` for
+   `searchTerm`: it is applied as a search filter and silently narrows the
+   list (observed: 1 rule returned out of 16). An invalid `severity` is a
+   validation error (server ≥ 1.8.34), not an ignored filter.
 
    **Payload is not small**: every row carries the full lesson body
    (~67k chars for 16 rules on `daedalai`). If the result is truncated or

@@ -31,10 +31,16 @@ already imported into DaedalAI.
      exception (plugin/infra/cross-cutting), block with an
      actionable warning: "Add entity links before finalize".
 
-4. **Lesson check on the diff**:
-   - Collect changed files from `git diff --name-only`.
-   - Call `da_check_lessons(projectCode, changedFiles=...)` or feed
-     the diff text. Report any matches with severity.
+4. **Lesson check on the diff** (two calls, both mandatory):
+   - `da_check_lessons(projectCode, scope="FILE_PATH",
+     payload=<git diff --name-only <defaultBranch>...HEAD, one path per line>)`
+   - `da_check_lessons(projectCode, scope="DIFF",
+     payload=<git diff <defaultBranch>...HEAD>)`
+   - `scope` and `payload` are required; there is no `changedFiles`
+     parameter. A missing or `ANY` scope is a validation error
+     (server ≥ 1.8.34). Rules with scope `ANY` run on both calls.
+   - A large diff can be sent in per-file chunks; report the union of
+     matches with severity.
    - BLOCKING hits → block finalize, tell the user what to fix.
    - WARNING hits → surface to user, do not block.
 

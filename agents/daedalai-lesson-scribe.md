@@ -34,9 +34,8 @@ Return to the orchestrator:
 
 ## Workflow
 
-1. **Check for duplicates first**. `da_list_lesson_rules(projectCode, severity="", enabled=true, searchTerm="")`
-   (all four params required until DAEDA-799)
-   and `da_list_documents(projectCode, type=LESSON)` plus a `da_search`
+1. **Check for duplicates first**. `da_list_lesson_rules(projectCode, enabled=true)`
+   (project rules plus global ones) and `da_list_documents(projectCode, type=LESSON)` plus a `da_search`
    with 2–3 keywords from the correction. If an existing rule or
    advisory already covers this, report **Duplicate** and stop. Do not
    create near-duplicates — they dilute the corpus.
@@ -55,26 +54,38 @@ Return to the orchestrator:
    - Author the LESSON body using the template: Problem → Root Cause →
      Fix → Prevention → Context.
    - Design the regex: narrow enough to catch the real pattern, loose
-     enough to survive small syntactic variations. Include an
-     `antiPattern` example string and a `correctPattern` example string.
+     enough to survive small syntactic variations.
+   - `antiPattern` (optional) is a **suppression regex**, not an example
+     of the bad code: when it also matches, the rule does not fire
+     (trigger `\.toUpperCase\(\)`, antiPattern `Locale\.ROOT`). Omit it
+     when nothing should suppress the rule; never use `(?!)` or a
+     sentinel string as filler. `correctPattern` (optional) is
+     display-only fix text for the deny message.
    - Choose severity: **BLOCKING** (hard violation, production risk),
      **WARNING** (smell, usually wrong, occasionally justified),
      **INFO** (FYI, observability).
-   - Choose scope: project slug (e.g. `daedalai`) when the pattern is
-     project-specific; `global` when cross-project.
-   - Call `da_create_lesson(projectCode, title, body, triggerPattern,
-     reason, severity, scope, antiPattern?, correctPattern?)`. This
-     creates both the LESSON doc and the enforced rule atomically.
+   - Choose the project: project slug (e.g. `daedalai`) when the pattern
+     is project-specific; for a cross-project (global) rule **omit
+     `projectCode`** (the string `global` is a not-found error).
+   - Choose the rule scope: `FILE_PATH`, `DIFF`, `COMMIT_MSG`, or `ANY`
+     (runs on every check). Most code rules are `DIFF`.
+   - Call `da_create_lesson(projectCode?, documentTitle, markdownBody,
+     triggerPattern, reason, severity, scope, antiPattern?,
+     correctPattern?)`. This creates both the LESSON doc and the
+     enforced rule atomically.
 4. **For Advisory**:
    - Author the LESSON body using the same template.
    - `da_create_document(type=LESSON, title, content, projectCode?,
      tags=3–5 keywords)`.
    - `da_attach` the document to the relevant module / screen /
      function / work_item. Attachment drives surfacing at plan time.
-5. **Smoke-test Rule**: if you created a Rule, call `da_check_lessons`
-   against a synthetic payload containing the exact anti-pattern. Verify
-   the rule fires. If it doesn't, relax the regex and retry before
-   reporting success.
+5. **Smoke-test Rule**: if you created a Rule, call
+   `da_check_lessons(projectCode?, scope=<rule scope; DIFF if ANY>,
+   payload)` with a short payload containing the **bad code** and verify
+   the rule fires; if an `antiPattern` was set, also verify the bad code
+   plus the suppressing text does **not** fire. Fix the regex and retry
+   before reporting success. Each firing bumps the rule's trigger
+   counter; keep it to these calls.
 6. **Report** per the output contract.
 
 ## Style guide
@@ -107,7 +118,8 @@ Return to the orchestrator:
 
 - `da_check_lessons` is the only "execution" tool you use — and only
   for rule smoke-testing, not for audit.
-- Read/Grep are for finding the concrete example strings in source code
-  to include as `antiPattern` / `correctPattern`. Keep scope narrow.
+- Read/Grep are for finding the concrete bad-code example (to design and
+  smoke-test `triggerPattern`) and the fixed form (for `correctPattern`
+  and any `antiPattern` suppressor). Keep scope narrow.
 - `da_search` on keywords from the correction is the fastest dedup
   check — always run it first.

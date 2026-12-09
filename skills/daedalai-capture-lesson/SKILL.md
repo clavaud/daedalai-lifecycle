@@ -36,8 +36,8 @@ Optional arg flags:
      embedding model may not have indexed) —
      `da_search(term=<keywords>, projectCode=<scope>,
      documentType="LESSON")` as a keyword fallback.
-   - `da_list_lesson_rules(projectCode=<scope>, severity="", enabled=true, searchTerm="")`
-     (all four params required until DAEDA-799) — scan existing
+   - `da_list_lesson_rules(projectCode=<scope>, enabled=true)`
+     (omit `projectCode` when scope is `global`) — scan existing
      enforced triggers (separate channel from the LESSON corpus;
      small + reliable, always pull).
    - If a near-duplicate exists, STOP and tell the user: "Similar
@@ -63,7 +63,12 @@ Optional arg flags:
    - Project slug (e.g. `daedalai`) when the pattern depends on
      project-specific conventions or stack.
    - `global` when cross-project (e.g. SQL syntax traps,
-     JVM-universal gotchas).
+     JVM-universal gotchas). A global rule is created by **omitting
+     `projectCode`**: passing the string `global` is a not-found error
+     (server ≥ 1.8.32).
+   - Separately, pick the **rule scope** (what payload the rule runs
+     on): `FILE_PATH`, `DIFF`, `COMMIT_MSG`, or `ANY` (runs on every
+     check). Most code rules are `DIFF`.
 
 5. **Author the body**:
    Fetch the canonical LESSON skeleton via
@@ -79,17 +84,26 @@ Optional arg flags:
    - **Rule**:
      ```
      da_create_lesson(
-       projectCode=<scope>,
+       projectCode=<scope>,          # omit for a global rule
        documentTitle=<title>,
        markdownBody=<body>,
        triggerPattern=<regex>,
        reason=<one-line summary>,
        severity=<BLOCKING|WARNING|INFO>,
-       scope=<scope>,
-       antiPattern=<concrete example>,
-       correctPattern=<concrete example>
+       scope=<FILE_PATH|DIFF|COMMIT_MSG|ANY>,
+       antiPattern=<suppression regex>,     # optional
+       correctPattern=<fix hint>            # optional
      )
      ```
+     - `triggerPattern` matches the bad code.
+     - `antiPattern` is **not** an example of the bad code: it is a
+       suppression regex. When it also matches the payload, the rule
+       does **not** fire (e.g. trigger `\.toUpperCase\(\)`, antiPattern
+       `Locale\.ROOT`). Omit it when nothing should suppress the rule;
+       never fill it with `(?!)` or a sentinel string (optional since
+       server 1.8.35).
+     - `correctPattern` is display-only text shown in the deny message
+       (e.g. `.toUpperCase(Locale.ROOT)`).
    - **Advisory**:
      ```
      da_create_document(
@@ -103,10 +117,15 @@ Optional arg flags:
      Then `da_attach` to the most relevant module / function /
      screen / work_item.
 
-7. **Smoke-test rule** (rule only):
-   `da_check_lessons` against a small synthetic payload containing
-   the `antiPattern` string. Verify the rule fires. If it doesn't,
-   relax the regex and retry.
+7. **Smoke-test rule** (rule only), with
+   `da_check_lessons(projectCode=<rule's project, omit if global>,
+   scope=<rule scope; DIFF if the rule is ANY>, payload=...)`:
+   - a short payload containing the **bad code** → the rule must fire;
+     if it doesn't, fix `triggerPattern` (or an over-broad
+     `antiPattern`) and retry;
+   - if an `antiPattern` was set, the bad code plus the suppressing
+     text → the rule must **not** fire.
+   Each firing bumps the rule's trigger counter; keep it to these calls.
 
 8. **Report** to the user:
    ```
