@@ -91,10 +91,19 @@ Optional arg flags:
        reason=<one-line summary>,
        severity=<BLOCKING|WARNING|INFO>,
        scope=<FILE_PATH|DIFF|COMMIT_MSG|ANY>,
-       antiPattern=<concrete example>,
-       correctPattern=<concrete example>
+       antiPattern=<suppression regex>,     # optional
+       correctPattern=<fix hint>            # optional
      )
      ```
+     - `triggerPattern` matches the bad code.
+     - `antiPattern` is **not** an example of the bad code: it is a
+       suppression regex. When it also matches the payload, the rule
+       does **not** fire (e.g. trigger `\.toUpperCase\(\)`, antiPattern
+       `Locale\.ROOT`). Omit it when nothing should suppress the rule;
+       never fill it with `(?!)` or a sentinel string (optional since
+       server 1.8.35).
+     - `correctPattern` is display-only text shown in the deny message
+       (e.g. `.toUpperCase(Locale.ROOT)`).
    - **Advisory**:
      ```
      da_create_document(
@@ -108,10 +117,15 @@ Optional arg flags:
      Then `da_attach` to the most relevant module / function /
      screen / work_item.
 
-7. **Smoke-test rule** (rule only):
-   `da_check_lessons` against a small synthetic payload containing
-   the `antiPattern` string. Verify the rule fires. If it doesn't,
-   relax the regex and retry.
+7. **Smoke-test rule** (rule only), with
+   `da_check_lessons(projectCode=<rule's project, omit if global>,
+   scope=<rule scope; DIFF if the rule is ANY>, payload=...)`:
+   - a short payload containing the **bad code** → the rule must fire;
+     if it doesn't, fix `triggerPattern` (or an over-broad
+     `antiPattern`) and retry;
+   - if an `antiPattern` was set, the bad code plus the suppressing
+     text → the rule must **not** fire.
+   Each firing bumps the rule's trigger counter; keep it to these calls.
 
 8. **Report** to the user:
    ```
