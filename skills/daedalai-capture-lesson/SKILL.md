@@ -36,8 +36,8 @@ Optional arg flags:
      embedding model may not have indexed) —
      `da_search(term=<keywords>, projectCode=<scope>,
      documentType="LESSON")` as a keyword fallback.
-   - `da_list_lesson_rules(projectCode=<scope>, severity="", enabled=true, searchTerm="")`
-     (all four params required until DAEDA-799) — scan existing
+   - `da_list_lesson_rules(projectCode=<scope>, enabled=true)`
+     (omit `projectCode` when scope is `global`) — scan existing
      enforced triggers (separate channel from the LESSON corpus;
      small + reliable, always pull).
    - If a near-duplicate exists, STOP and tell the user: "Similar
@@ -63,7 +63,12 @@ Optional arg flags:
    - Project slug (e.g. `daedalai`) when the pattern depends on
      project-specific conventions or stack.
    - `global` when cross-project (e.g. SQL syntax traps,
-     JVM-universal gotchas).
+     JVM-universal gotchas). A global rule is created by **omitting
+     `projectCode`**: passing the string `global` is a not-found error
+     (server ≥ 1.8.32).
+   - Separately, pick the **rule scope** (what payload the rule runs
+     on): `FILE_PATH`, `DIFF`, `COMMIT_MSG`, or `ANY` (runs on every
+     check). Most code rules are `DIFF`.
 
 5. **Author the body**:
    Fetch the canonical LESSON skeleton via
@@ -79,13 +84,13 @@ Optional arg flags:
    - **Rule**:
      ```
      da_create_lesson(
-       projectCode=<scope>,
+       projectCode=<scope>,          # omit for a global rule
        documentTitle=<title>,
        markdownBody=<body>,
        triggerPattern=<regex>,
        reason=<one-line summary>,
        severity=<BLOCKING|WARNING|INFO>,
-       scope=<scope>,
+       scope=<FILE_PATH|DIFF|COMMIT_MSG|ANY>,
        antiPattern=<concrete example>,
        correctPattern=<concrete example>
      )
